@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
 import kr.ac.pusan.sw_term.BuildConfig
+import kr.ac.pusan.sw_term.R
 import kr.ac.pusan.sw_term.api.ApiClient
 import kr.ac.pusan.sw_term.api.GeminiContent
 import kr.ac.pusan.sw_term.api.GeminiGenerateRequest
@@ -11,9 +12,11 @@ import kr.ac.pusan.sw_term.api.GeminiPart
 import kr.ac.pusan.sw_term.domain.StudyCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import kotlin.random.Random
 
 class AppRepository private constructor(private val context: Context) {
     private val dao = AppDatabase.get(context).dao()
@@ -32,6 +35,7 @@ class AppRepository private constructor(private val context: Context) {
         }
         dao.upsertUser(user)
         dao.upsertGroup(GroupEntity("pnu-cse-2", "부산대 컴공 2분반", "PNU-CSE", user.userId))
+        syncUserToFirestore(user)
         user
     }
 
@@ -48,6 +52,7 @@ class AppRepository private constructor(private val context: Context) {
         }
         dao.upsertUser(user)
         dao.upsertGroup(GroupEntity("pnu-cse-2", "부산대 컴공 2분반", "PNU-CSE", user.userId))
+        syncUserToFirestore(user)
         user
     }
 
@@ -60,12 +65,22 @@ class AppRepository private constructor(private val context: Context) {
         dao.insertSession(session)
         val user = currentUser()
         runCatching {
-            firebaseRanking.uploadRanking(user, session)
+            withTimeoutOrNull(FIRESTORE_UPLOAD_TIMEOUT_MS) {
+                firebaseRanking.syncUser(user)
+                firebaseRanking.uploadSession(user, session)
+                firebaseRanking.uploadRanking(user, session)
+            }
         }
     }
 
     suspend fun saveEvent(event: DistractionEventEntity) = withContext(Dispatchers.IO) {
         dao.insertEvent(event)
+        runCatching {
+            withTimeoutOrNull(FIRESTORE_EVENT_TIMEOUT_MS) {
+                val user = currentUser()
+                firebaseRanking.uploadEvent(user.userId, event)
+            }
+        }
     }
 
     suspend fun session(sessionId: String): StudySessionEntity? = withContext(Dispatchers.IO) {
@@ -133,12 +148,16 @@ class AppRepository private constructor(private val context: Context) {
     }
 
     suspend fun applyFeedback(session: StudySessionEntity, feedback: FeedbackResult) = withContext(Dispatchers.IO) {
-        dao.insertSession(
-            session.copy(
-                pureFocusTimeMs = session.pureFocusTimeMs + feedback.acceptedMs,
-                aiAcceptedMs = feedback.acceptedMs
-            )
+        val updated = session.copy(
+            pureFocusTimeMs = session.pureFocusTimeMs + feedback.acceptedMs,
+            aiAcceptedMs = feedback.acceptedMs
         )
+        dao.insertSession(updated)
+        runCatching {
+            withTimeoutOrNull(FIRESTORE_UPLOAD_TIMEOUT_MS) {
+                firebaseRanking.updateFeedback(updated, feedback)
+            }
+        }
     }
 
     fun saveWardenVideo(uri: Uri) {
@@ -147,11 +166,25 @@ class AppRepository private constructor(private val context: Context) {
 
     fun wardenVideoUri(): Uri? = prefs.getString(KEY_WARDEN_VIDEO_URI, null)?.let(Uri::parse)
 
+    fun randomWardenVideoUri(): Uri =
+        wardenVideoUri() ?: defaultWardenVideoUris().random(Random(System.nanoTime()))
+
     fun saveRoomVideo(uri: Uri) {
         prefs.edit { putString(KEY_ROOM_VIDEO_URI, uri.toString()) }
     }
 
-    fun roomVideoUri(): Uri? = prefs.getString(KEY_ROOM_VIDEO_URI, null)?.let(Uri::parse)
+    fun customRoomVideoUri(): Uri? = prefs.getString(KEY_ROOM_VIDEO_URI, null)?.let(Uri::parse)
+
+    fun roomVideoUri(): Uri =
+        customRoomVideoUri() ?: defaultRoomVideoUri()
+
+    private fun defaultRoomVideoUri(): Uri =
+        Uri.parse("android.resource://${context.packageName}/${R.raw.warning_teacher_v2_idle_3s}")
+
+    private fun defaultWardenVideoUris(): List<Uri> = listOf(
+        Uri.parse("android.resource://${context.packageName}/${R.raw.warning_teacher_v2_vertical_face_center}"),
+        Uri.parse("android.resource://${context.packageName}/${R.raw.warning_teacher_0625_vertical_follow}")
+    )
 
     private fun localFeedback(session: StudySessionEntity, excuse: String): FeedbackResult {
         val accepted = acceptedMsFor(excuse, session)
@@ -178,12 +211,22 @@ class AppRepository private constructor(private val context: Context) {
         }
     }
 
+    private suspend fun syncUserToFirestore(user: UserEntity) {
+        runCatching {
+            withTimeoutOrNull(FIRESTORE_EVENT_TIMEOUT_MS) {
+                firebaseRanking.syncUser(user)
+            }
+        }
+    }
+
     companion object {
         private const val KEY_USER_ID = "user_id"
         private const val KEY_NICKNAME = "nickname"
         private const val KEY_WARDEN_VIDEO_URI = "warden_video_uri"
         private const val KEY_ROOM_VIDEO_URI = "room_video_uri"
         private const val GEMINI_MODEL = "gemini-1.5-flash"
+        private const val FIRESTORE_UPLOAD_TIMEOUT_MS = 1_500L
+        private const val FIRESTORE_EVENT_TIMEOUT_MS = 1_000L
         @Volatile private var instance: AppRepository? = null
 
         fun get(context: Context): AppRepository {

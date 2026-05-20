@@ -5,6 +5,9 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,10 +15,11 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
 import android.view.Gravity
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
-import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -58,17 +62,20 @@ class StudyActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var faceText: TextView
     private lateinit var counterText: TextView
-    private lateinit var warningLayer: FrameLayout
-    private lateinit var backgroundVideoView: VideoView
+    private lateinit var backgroundVideoView: TextureView
     private lateinit var previewView: PreviewView
     private lateinit var warningText: TextView
     private lateinit var countdownText: TextView
     private lateinit var endButton: TextView
+    private var videoPlayer: MediaPlayer? = null
+    private var videoSurface: Surface? = null
+    private var pendingVideo: Pair<Uri, Boolean>? = null
     private var timerJob: Job? = null
     private var patrolJob: Job? = null
     private var startedAt: Long = 0L
     private var cameraMode = false
     private var warningActive = false
+    private var finishingStudy = false
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraMode = granted
@@ -93,14 +100,40 @@ class StudyActivity : AppCompatActivity() {
     private fun buildUi(): View {
         val root = FrameLayout(this)
         root.setBackgroundColor(Ui.TILE)
-        backgroundVideoView = VideoView(this).apply {
-            setBackgroundColor(Ui.TILE)
+        backgroundVideoView = TextureView(this).apply {
+            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                    videoSurface = Surface(surface)
+                    pendingVideo?.let { (uri, loop) -> startTextureVideo(uri, loop) }
+                }
+
+                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                    videoPlayer?.let { configureVideoTransform(it.videoWidth, it.videoHeight) }
+                }
+
+                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                    videoPlayer?.release()
+                    videoPlayer = null
+                    videoSurface?.release()
+                    videoSurface = null
+                    return true
+                }
+
+                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+            }
             layoutParams = FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)
         }
         root.addView(backgroundVideoView)
         previewView = PreviewView(this).apply {
-            alpha = 0f
-            layoutParams = FrameLayout.LayoutParams(dp(1), dp(1), Gravity.BOTTOM or Gravity.END)
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            background = Ui.rounded(0xAA000000.toInt(), dp(18), 0x66FFFFFF, 1)
+            elevation = dp(12).toFloat()
+            alpha = 1f
+            layoutParams = FrameLayout.LayoutParams(dp(124), dp(168), Gravity.BOTTOM or Gravity.END).apply {
+                rightMargin = dp(18)
+                bottomMargin = dp(112)
+            }
         }
         root.addView(previewView)
         warningText = TextView(this).apply {
@@ -200,6 +233,8 @@ class StudyActivity : AppCompatActivity() {
             typeface = Ui.textTypeface(this@StudyActivity)
             gravity = Gravity.CENTER
             background = Ui.rounded(0x66000000, dp(999), 0x55FFFFFF, 1)
+            isClickable = true
+            isFocusable = true
             setOnClickListener { finishStudy(false) }
         }
         root.addView(
@@ -208,31 +243,60 @@ class StudyActivity : AppCompatActivity() {
                 bottomMargin = dp(36)
             }
         )
-        warningLayer = FrameLayout(this).apply {
-            visibility = View.GONE
-        }
-        root.addView(warningLayer, FrameLayout.LayoutParams(-1, -1))
+        endButton.bringToFront()
         playBackgroundRoomVideo()
         return root
     }
 
     private fun playBackgroundRoomVideo() {
-        val uri = repo.roomVideoUri()
-        if (uri == null) return
-        playVideo(uri, loop = true)
+        playVideo(repo.roomVideoUri(), loop = true)
     }
 
     private fun playVideo(uri: Uri, loop: Boolean) {
-        runCatching {
-            backgroundVideoView.setVideoURI(uri)
-            backgroundVideoView.setOnPreparedListener {
-                it.isLooping = loop
-                backgroundVideoView.start()
-            }
-            backgroundVideoView.setOnErrorListener { _, _, _ ->
-                false
-            }
+        pendingVideo = uri to loop
+        if (backgroundVideoView.isAvailable) {
+            startTextureVideo(uri, loop)
         }
+    }
+
+    private fun startTextureVideo(uri: Uri, loop: Boolean) {
+        val surface = videoSurface ?: backgroundVideoView.surfaceTexture?.let { Surface(it).also { created ->
+            videoSurface = created
+        } } ?: return
+        runCatching {
+            videoPlayer?.release()
+            videoPlayer = MediaPlayer().apply {
+                setDataSource(this@StudyActivity, uri)
+                setSurface(surface)
+                isLooping = loop
+                setOnPreparedListener {
+                    configureVideoTransform(it.videoWidth, it.videoHeight)
+                    it.start()
+                }
+                setOnErrorListener { _, _, _ -> true }
+                prepareAsync()
+            }
+        }.onFailure {
+            videoPlayer?.release()
+            videoPlayer = null
+        }
+    }
+
+    private fun configureVideoTransform(videoWidth: Int, videoHeight: Int) {
+        if (videoWidth <= 0 || videoHeight <= 0 || backgroundVideoView.width <= 0 || backgroundVideoView.height <= 0) return
+        val viewWidth = backgroundVideoView.width.toFloat()
+        val viewHeight = backgroundVideoView.height.toFloat()
+        val scale = maxOf(viewWidth / videoWidth, viewHeight / videoHeight)
+        val scaledWidth = videoWidth * scale
+        val scaledHeight = videoHeight * scale
+        val scaleX = scaledWidth / viewWidth
+        val scaleY = scaledHeight / viewHeight
+        val dx = (viewWidth - scaledWidth) / 2f
+        val dy = (viewHeight - scaledHeight) / 2f
+        backgroundVideoView.setTransform(Matrix().apply {
+            setScale(scaleX, scaleY)
+            postTranslate(dx, dy)
+        })
     }
 
     private fun startTimer() {
@@ -354,12 +418,7 @@ class StudyActivity : AppCompatActivity() {
     }
 
     private fun playWardenVideoOrFallback() {
-        val uri: Uri? = repo.wardenVideoUri()
-        if (uri == null) {
-            warningText.text = "감시관 등장 mp4가 없습니다"
-            return
-        }
-        playVideo(uri, loop = false)
+        playVideo(repo.randomWardenVideoUri(), loop = false)
     }
 
     private fun animateWarningOverlay(show: Boolean) {
@@ -404,8 +463,14 @@ class StudyActivity : AppCompatActivity() {
     }
 
     private fun finishStudy(autoEnded: Boolean) {
+        if (finishingStudy) return
+        finishingStudy = true
+        endButton.isEnabled = false
+        endButton.text = "저장 중"
+        statusText.text = "현재 상태: 공부 기록 저장 중"
         timerJob?.cancel()
         patrolJob?.cancel()
+        warningActive = false
         val endedAt = System.currentTimeMillis()
         val counters = tracker.snapshot(endedAt)
         val total = endedAt - startedAt
@@ -467,6 +532,10 @@ class StudyActivity : AppCompatActivity() {
         super.onDestroy()
         timerJob?.cancel()
         patrolJob?.cancel()
+        videoPlayer?.release()
+        videoPlayer = null
+        videoSurface?.release()
+        videoSurface = null
         cameraExecutor.shutdown()
         runCatching {
             val manager = getSystemService(NotificationManager::class.java)

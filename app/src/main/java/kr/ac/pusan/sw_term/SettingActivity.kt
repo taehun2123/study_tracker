@@ -31,7 +31,7 @@ class SettingActivity : AppCompatActivity() {
         val (scroll, root) = Ui.scrollRoot(this)
         root.addView(Ui.title(this, "설정"))
         root.addView(Ui.subtitle(this, "감시관 영상과 시스템 연동을 설정합니다."))
-        videoStatus = Ui.label(this, repo.wardenVideoUri()?.let { "감시관 mp4 선택됨: $it" } ?: "감시관 mp4 미선택")
+        videoStatus = Ui.label(this, repo.wardenVideoUri()?.let { "감시관 mp4 선택됨: $it" } ?: "기본 감시관 영상 2개 랜덤 적용됨")
         root.addView(videoStatus)
         root.addView(Ui.spacer(this, 12))
         root.addView(Ui.button(this, "감시관 mp4 선택").apply {
@@ -72,11 +72,7 @@ class SettingActivity : AppCompatActivity() {
     }
 
     private fun previewVideo(root: android.widget.LinearLayout) {
-        val uri = repo.wardenVideoUri()
-        if (uri == null) {
-            videoStatus.text = "감시관 mp4를 먼저 선택하세요."
-            return
-        }
+        val uri = repo.randomWardenVideoUri()
         val preview = VideoView(this).apply {
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, dp(240))
             setVideoURI(uri)

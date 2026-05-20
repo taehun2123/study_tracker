@@ -70,8 +70,8 @@ class SettingsFragment : Fragment() {
 
     private fun videoSection(): LinearLayout {
         val section = settingsSection()
-        roomVideoStatus = Ui.label(requireContext(), repo.roomVideoUri()?.let { compactUri(it) } ?: "미선택")
-        wardenVideoStatus = Ui.label(requireContext(), repo.wardenVideoUri()?.let { compactUri(it) } ?: "미선택")
+        roomVideoStatus = Ui.label(requireContext(), repo.customRoomVideoUri()?.let { compactUri(it) } ?: "기본 방 배경 영상 적용됨")
+        wardenVideoStatus = Ui.label(requireContext(), repo.wardenVideoUri()?.let { compactUri(it) } ?: "기본 감시관 영상 2개 랜덤 적용됨")
         section.addView(settingsRow("방 배경 영상", roomVideoStatus, "›") {
             openRoomVideo.launch(arrayOf("video/mp4"))
         })
@@ -93,7 +93,7 @@ class SettingsFragment : Fragment() {
         section.addView(settingsRow("선택한 영상 재생", Ui.label(requireContext(), "라디오 선택 후 탭"), "▶") {
             when (previewTarget) {
                 PreviewTarget.ROOM -> previewVideo(repo.roomVideoUri(), "방 배경 mp4를 먼저 선택하세요.")
-                PreviewTarget.WARDEN -> previewVideo(repo.wardenVideoUri(), "감시관 등장 mp4를 먼저 선택하세요.")
+                PreviewTarget.WARDEN -> previewVideo(repo.randomWardenVideoUri(), "감시관 등장 mp4를 먼저 선택하세요.")
             }
         })
         return section

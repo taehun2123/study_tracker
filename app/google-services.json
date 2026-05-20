@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1062822537610",
+    "project_id": "study-prison-496908",
+    "storage_bucket": "study-prison-496908.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1062822537610:android:38acafd7a7bf499ce50073",
+        "android_client_info": {
+          "package_name": "kr.ac.pusan.sw_term"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVwMTxA6ARDmg508e-GXbuJgJfY7ZTg0o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
