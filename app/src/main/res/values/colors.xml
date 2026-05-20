@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="apple_primary">#0066CC</color>
+    <color name="apple_primary_focus">#0071E3</color>
+    <color name="apple_primary_on_dark">#2997FF</color>
+    <color name="apple_canvas">#FFFFFF</color>
+    <color name="apple_canvas_parchment">#F5F5F7</color>
+    <color name="apple_surface_tile_1">#272729</color>
+    <color name="apple_surface_black">#000000</color>
+    <color name="apple_ink">#1D1D1F</color>
+    <color name="apple_muted">#7A7A7A</color>
+    <color name="apple_hairline">#E0E0E0</color>
+</resources>
