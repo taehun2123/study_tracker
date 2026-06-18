@@ -29,21 +29,29 @@ class SettingsFragment : Fragment() {
 
     private val openRoomVideo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
+            val persisted = runCatching {
                 requireContext().contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.isSuccess
+            if (persisted) {
+                repo.saveRoomVideo(uri)
+                roomVideoStatus.text = compactUri(uri)
+            } else {
+                roomVideoStatus.text = "영상 권한 유지 실패. 다시 선택하세요."
             }
-            repo.saveRoomVideo(uri)
-            roomVideoStatus.text = compactUri(uri)
         }
     }
 
     private val openWardenVideo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
+            val persisted = runCatching {
                 requireContext().contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.isSuccess
+            if (persisted) {
+                repo.saveWardenVideo(uri)
+                wardenVideoStatus.text = compactUri(uri)
+            } else {
+                wardenVideoStatus.text = "영상 권한 유지 실패. 다시 선택하세요."
             }
-            repo.saveWardenVideo(uri)
-            wardenVideoStatus.text = compactUri(uri)
         }
     }
 

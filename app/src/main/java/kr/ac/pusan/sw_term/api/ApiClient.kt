@@ -18,13 +18,24 @@ object ApiClient {
         })
         .build()
 
-    val gemini: GeminiService by lazy {
+    val mistral: MistralService by lazy {
         Retrofit.Builder()
-            .baseUrl("https://generativelanguage.googleapis.com/")
+            .baseUrl("https://api.mistral.ai/")
             .client(okHttp)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
-            .create(GeminiService::class.java)
+            .create(MistralService::class.java)
     }
 
+    val kakaoLocal: KakaoLocalService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://dapi.kakao.com/")
+            .client(okHttp)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(KakaoLocalService::class.java)
+    }
+
+    fun parseMistralFeedback(content: String): MistralFeedbackPayload? =
+        runCatching { moshi.adapter(MistralFeedbackPayload::class.java).fromJson(content) }.getOrNull()
 }

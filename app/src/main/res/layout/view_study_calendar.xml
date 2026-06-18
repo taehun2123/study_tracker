@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.kizitonwose.calendar.view.CalendarView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/study_calendar"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    app:cv_dayViewResource="@layout/item_study_calendar_day"
+    app:cv_orientation="horizontal"
+    app:cv_scrollPaged="true" />

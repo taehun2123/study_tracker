@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -24,7 +27,10 @@
         <activity android:name=".FeedbackResultActivity" android:exported="false" />
         <activity android:name=".FeedbackActivity" android:exported="false" />
         <activity android:name=".ResultActivity" android:exported="false" />
-        <activity android:name=".StudyActivity" android:exported="false" />
+        <activity
+            android:name=".StudyActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <activity android:name=".MainActivity" android:exported="false" />
         <activity
             android:name=".LoginActivity"

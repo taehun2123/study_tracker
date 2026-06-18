@@ -57,6 +57,7 @@ class FocusStateTracker {
     private fun finishActive(now: Long) {
         if (activeEvent == FocusEventType.FOCUSED || eventStartedAt < 0L) return
         val duration = (now - eventStartedAt).coerceAtLeast(0L)
+        if (activeEvent == FocusEventType.SLEEPY && duration < MIN_SLEEPY_DISTRACTION_MS) return
         counters = when (activeEvent) {
             FocusEventType.FACE_MISSING -> counters.copy(
                 faceMissingCount = counters.faceMissingCount + 1,
@@ -79,5 +80,9 @@ class FocusStateTracker {
         activeEvent = FocusEventType.FOCUSED
         eventStartedAt = -1L
         return counters
+    }
+
+    companion object {
+        private const val MIN_SLEEPY_DISTRACTION_MS = 2_000L
     }
 }

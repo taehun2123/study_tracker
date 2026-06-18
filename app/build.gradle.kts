@@ -40,9 +40,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_API_KEY", "\"${readEnvValue("GEMINI_API_KEY")}\"")
+        buildConfigField("String", "MISTRAL_API_KEY", "\"${readEnvValue("MISTRAL_API_KEY").ifBlank { readEnvValue("GEMINI_API_KEY") }}\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"${readEnvValue("FIREBASE_API_KEY")}\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"${readEnvValue("FIREBASE_APP_ID")}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${readEnvValue("FIREBASE_PROJECT_ID")}\"")
+        buildConfigField("String", "KAKAO_REST_API_KEY", "\"${readEnvValue("KAKAO_REST_API_KEY")}\"")
     }
 
     buildFeatures {
@@ -59,6 +61,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
@@ -98,6 +101,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
     implementation(libs.guava.android)
+    implementation(libs.calendar.view)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

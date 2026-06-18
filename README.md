@@ -11,13 +11,14 @@ AI 감시관이 지켜보는 순공 타이머 Android 앱입니다. 사용자가
 - 공부 종료 후 기록 분석과 피드백 부족
 - 개인 기록 중심 앱의 동기부여 한계
 
-`순공 교도소`는 공부 타이머에 CameraX, ML Kit, TensorFlow Lite, Room, Firestore, Gemini API를 결합해 실제 집중 상태를 기록하고, 집중 이탈 시 감시관 영상으로 긴장감을 주는 앱입니다.
+`순공 교도소`는 공부 타이머에 CameraX, ML Kit, TensorFlow Lite, Room, Firestore, Mistral API, Kakao Local API를 결합해 실제 집중 상태를 기록하고, 집중 이탈 시 감시관 영상으로 긴장감을 주는 앱입니다.
 
 ## 주요 기능
 
-- Google OAuth2 로그인 및 게스트 로그인 fallback
-- 개인 공부 기록 및 조직 랭킹 화면
-- 하단 아이콘 네비게이션 기반 홈/랭킹/설정 이동
+- Google OAuth2 로그인
+- 홈 내부 개인/달력/조직 탭, 날짜별 순공 시간 및 점수 달력, 조직 생성 및 랭킹 화면
+- Kakao Local API 기반 부산대 주변 공부 장소 검색
+- 하단 아이콘 네비게이션 기반 홈/장소찾기/공부 시작/내 정보/설정 이동
 - 순공 타이머 및 공부 결과 저장
 - CameraX 카메라 프리뷰와 ML Kit 얼굴 감지
 - TensorFlow Lite `focus_classifier.tflite` 기반 집중 상태 보조 분류
@@ -25,9 +26,9 @@ AI 감시관이 지켜보는 순공 타이머 Android 앱입니다. 사용자가
 - 카메라 권한 거부 시 일반 타이머 + 랜덤 순찰 이벤트
 - 방 배경 mp4 전체화면 재생
 - 집중 이탈 시 감시관 mp4 2개 중 랜덤 재생
-- 공부 종료 후 변명타임 및 Gemini AI 피드백
-- Room DB 기반 로컬 기록 저장
-- Firebase Firestore 기반 조직 랭킹 저장/조회
+- 공부 종료 후 변명타임 및 Mistral AI 피드백
+- Room DB 기반 오프라인 우선 날짜별 기록 저장
+- Firebase Firestore 기반 비동기 기록 동기화 및 조직 랭킹 저장/조회
 - 결과 공유 Intent, 영상 선택 Intent, 방해금지 설정 Intent 연동
 
 ## 화면 흐름
@@ -35,8 +36,11 @@ AI 감시관이 지켜보는 순공 타이머 Android 앱입니다. 사용자가
 ```text
 LoginActivity
   -> MainActivity
-      -> PersonalRecordFragment
-      -> RankingFragment
+      -> HomeFragment
+          -> PersonalRecordFragment
+          -> CalendarRecordFragment
+          -> RankingFragment (조직)
+      -> StudyPlaceFragment (장소찾기)
       -> SettingsFragment
   -> StudyActivity
       -> ResultActivity
@@ -50,8 +54,11 @@ LoginActivity
 flowchart TD
     User["사용자"] --> Login["LoginActivity"]
     Login --> Main["MainActivity + ViewPager2"]
-    Main --> Records["PersonalRecordFragment"]
-    Main --> Ranking["RankingFragment"]
+    Main --> Home["HomeFragment"]
+    Home --> Records["PersonalRecordFragment"]
+    Home --> Calendar["CalendarRecordFragment / 월별 공부 기록"]
+    Home --> Ranking["RankingFragment / 조직"]
+    Main --> Places["StudyPlaceFragment / 주변 공부 장소"]
     Main --> Settings["SettingsFragment"]
     Main --> Study["StudyActivity"]
 
@@ -65,8 +72,8 @@ flowchart TD
     Tracker --> Result["ResultActivity"]
 
     Result --> Feedback["FeedbackActivity"]
-    Feedback --> Gemini["Gemini API"]
-    Gemini --> FeedbackResult["FeedbackResultActivity"]
+    Feedback --> Mistral["Mistral API"]
+    Mistral --> FeedbackResult["FeedbackResultActivity"]
 
     Study --> Repo["AppRepository"]
     Result --> Repo
@@ -102,12 +109,15 @@ app/src/main/java/kr/ac/pusan/sw_term
 │   ├── PatrolScheduler.kt
 │   └── StudyCalculator.kt
 └── ui
+    ├── HomeFragment.kt
+    ├── CalendarRecordFragment.kt
     ├── MainPagerAdapter.kt
     ├── PersonalRecordFragment.kt
     ├── RankingAdapter.kt
     ├── RankingFragment.kt
     ├── RecordAdapter.kt
     ├── SettingsFragment.kt
+    ├── StudyPlaceFragment.kt
     └── Ui.kt
 ```
 
@@ -130,7 +140,8 @@ app/src/main/res
 | `PatrolScheduler.kt` | 카메라 권한 거부 모드에서 3~7분 랜덤 순찰 이벤트 생성 |
 | `StudyCalculator.kt` | 순공 시간, 집중 점수, 랭킹 점수 계산 |
 | `AppRepository.kt` | DB, API, 설정 URI, 피드백, 랭킹 데이터의 단일 진입점 |
-| `FirebaseRankingDataSource.kt` | Firestore 조직 랭킹 업로드/조회 |
+| `FirebaseRankingDataSource.kt` | Firestore 사용자/조직/세션 비동기 동기화 및 조직 랭킹 조회 |
+| `StudyPlaceFragment.kt` | Kakao Local API로 부산대 주변 공부 장소 검색 및 카카오맵 상세 페이지 연결 |
 | `SettingsFragment.kt` | mp4 선택, 미리보기, 방해금지 권한, 공유 테스트 |
 
 ## 리소스
@@ -155,7 +166,7 @@ app/src/main/res
 | Jetpack 3개 이상 | 완료 | RecyclerView, Fragment, ViewPager2, DrawerLayout 의존성, Room, Lifecycle |
 | 외부 APP 연동 | 완료 | 영상 선택기, 결과 공유 Intent, 방해금지 설정 Intent |
 | DB | 완료 | Room 로컬 DB, Firestore 외부 DB |
-| API | 완료 | Google OAuth2, Gemini API, Firebase Firestore |
+| API | 완료 | Google OAuth2, Mistral API, Kakao Local API |
 | 머신러닝 | 완료 | CameraX + ML Kit + TensorFlow Lite |
 | 심미성 | 진행 | Apple/Toss 스타일 색상, Pretendard 폰트, 아이콘 하단바, 전체화면 영상 |
 | 안정성 | 진행 | 권한 거부 fallback, API 실패 fallback, mp4 기본 리소스 fallback |
@@ -196,18 +207,22 @@ app/src/main/res
 `.env.example`을 참고해 `.env` 또는 `local.properties`에 값을 설정합니다. 실제 키 파일은 커밋하지 않습니다.
 
 ```env
+MISTRAL_API_KEY=
+# 기존 설정 호환: MISTRAL_API_KEY가 비어 있으면 GEMINI_API_KEY 값을 Mistral 키로 사용
 GEMINI_API_KEY=
 FIREBASE_API_KEY=
 FIREBASE_APP_ID=
 FIREBASE_PROJECT_ID=
+KAKAO_REST_API_KEY=
 GOOGLE_ANDROID_CLIENT_ID=
 ```
 
 키가 비어 있어도 앱은 fallback으로 동작합니다.
 
-- Gemini API 키 없음: 로컬 템플릿 피드백 사용
-- Firebase 설정 없음: Room 기반 샘플 랭킹 사용
-- Google OAuth 실패: 게스트 로그인 사용
+- Mistral API 키 없음: 로컬 템플릿 피드백 사용
+- Firebase 설정 없음: Room 기반 본인 기록/조직 정보로 동작
+- Kakao REST API 키 없음: 주변 공부 장소 화면에서 키 설정 안내 표시
+- Google OAuth 실패: 로그인 재시도 필요
 
 ## Google OAuth2 디지털 지문
 
@@ -248,8 +263,8 @@ keytool -keystore ~/.android/debug.keystore -list -v
 |---|---|
 | 카메라 권한 거부 | 일반 타이머 + 랜덤 순찰 모드 |
 | 방해금지 권한 없음 | 앱 내부 집중 모드만 유지 |
-| Gemini API 실패 | 로컬 템플릿 피드백 |
-| Firebase 설정 없음 | 로컬 Room/샘플 랭킹 |
+| Mistral API 실패 또는 응답 파싱 실패 | 로컬 템플릿 피드백 |
+| Firebase 설정 없음 | 로컬 Room 조직 및 본인 랭킹 표시 |
 | 감시관 mp4 미선택 | 앱 번들 기본 감시관 mp4 2개 중 랜덤 |
 | 방 배경 mp4 미선택 | 앱 번들 기본 방 배경 mp4 |
 

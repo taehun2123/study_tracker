@@ -34,13 +34,13 @@ class FeedbackResultActivity : AppCompatActivity() {
                     root.addView(Ui.spacer(this@FeedbackResultActivity, 10))
                     root.addView(Ui.stat(this@FeedbackResultActivity, "AI 인정 시간", "${acceptedMs / 60_000}분"))
                     root.addView(Ui.spacer(this@FeedbackResultActivity, 10))
-                    root.addView(Ui.stat(this@FeedbackResultActivity, "판정", judgement.ifBlank { "로컬 판정" }))
+                    root.addView(Ui.stat(this@FeedbackResultActivity, "판정 결과", judgement.ifBlank { "로컬 판정" }))
                     root.addView(Ui.spacer(this@FeedbackResultActivity, 18))
                 }
                 root.addView(Ui.label(this@FeedbackResultActivity, "제출한 변명"))
                 root.addView(bodyText(excuse.ifBlank { "입력된 변명이 없습니다." }))
                 root.addView(Ui.spacer(this@FeedbackResultActivity, 18))
-                root.addView(Ui.label(this@FeedbackResultActivity, "피드백"))
+                root.addView(Ui.label(this@FeedbackResultActivity, "상세 판정 및 피드백"))
                 root.addView(bodyText(feedbackMessage.ifBlank { "피드백을 생성하지 못했습니다." }))
                 addActions(root)
             }
@@ -63,8 +63,6 @@ class FeedbackResultActivity : AppCompatActivity() {
             setOnClickListener {
                 startActivity(Intent(this@FeedbackResultActivity, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    putExtra("USER_ID", "guest")
-                    putExtra("GROUP_ID", "pnu-cse-2")
                 })
                 finish()
             }

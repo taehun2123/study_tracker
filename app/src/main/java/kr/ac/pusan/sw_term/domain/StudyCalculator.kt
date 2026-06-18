@@ -29,10 +29,41 @@ object StudyCalculator {
         aiAcceptedMs: Long = 0L
     ): Long = max(0L, totalTimeMs - distractionMs - notReturnedMs + aiAcceptedMs)
 
+    fun activeElapsedMs(
+        accumulatedMs: Long,
+        activeStartedAt: Long,
+        now: Long,
+        paused: Boolean
+    ): Long {
+        val runningMs = if (paused) 0L else now - activeStartedAt
+        return max(0L, accumulatedMs + runningMs)
+    }
+
     fun rankingScore(pureFocusTimeMs: Long, focusScore: Int): Double {
         val minutes = pureFocusTimeMs / 60_000.0
         return minutes * 0.7 + focusScore * 0.3
     }
+
+    fun shouldReplaceRanking(
+        currentGroupId: String?,
+        currentScore: Double?,
+        candidateGroupId: String,
+        candidateScore: Double
+    ): Boolean =
+        currentGroupId != candidateGroupId || currentScore == null || candidateScore >= currentScore
+
+    fun acceptedSecondsToMs(acceptedSeconds: Long, maximumAcceptedMs: Long): Long {
+        val maximumSeconds = max(0L, maximumAcceptedMs) / 1000L
+        return acceptedSeconds.coerceIn(0L, maximumSeconds) * 1000L
+    }
+
+    fun containsHanja(text: String): Boolean =
+        text.codePoints().anyMatch { codePoint ->
+            codePoint in 0x3400..0x4DBF ||
+                codePoint in 0x4E00..0x9FFF ||
+                codePoint in 0xF900..0xFAFF ||
+                codePoint in 0x20000..0x2FA1F
+        }
 
     fun formatDuration(ms: Long): String {
         val totalSeconds = max(0L, ms / 1000)

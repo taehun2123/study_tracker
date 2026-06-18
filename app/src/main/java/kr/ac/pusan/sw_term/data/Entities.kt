@@ -56,8 +56,37 @@ data class RankingItem(
     val focusScore: Int
 )
 
+enum class RankingPeriod {
+    TODAY,
+    MONTH,
+    OVERALL
+}
+
+data class ActiveStudyItem(
+    val userId: String,
+    val nickname: String,
+    val activeStudyTimeMs: Long,
+    val updatedAtMs: Long
+)
+
 data class FeedbackResult(
     val message: String,
-    val judgement: String,
+    val summary: String,
     val acceptedMs: Long
+)
+
+data class DailyStudySummary(
+    val dayStartMs: Long,
+    val pureFocusTimeMs: Long,
+    val averageFocusScore: Int
+)
+
+data class StudyPlace(
+    val id: String,
+    val name: String,
+    val category: String,
+    val address: String,
+    val phone: String,
+    val placeUrl: String,
+    val distanceMeters: Int?
 )

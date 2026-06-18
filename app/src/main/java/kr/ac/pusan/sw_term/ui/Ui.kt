@@ -1,18 +1,25 @@
 package kr.ac.pusan.sw_term.ui
 
+import android.app.Activity
 import android.content.Context
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.setPadding
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.progressindicator.CircularProgressIndicator
 import kr.ac.pusan.sw_term.R
 
 object Ui {
@@ -131,6 +138,87 @@ object Ui {
         cornerRadius = context.dp(999)
     }
 
+    fun progress(context: Context, size: Int = 32): CircularProgressIndicator =
+        CircularProgressIndicator(context).apply {
+            isIndeterminate = true
+            indicatorSize = context.dp(size)
+            trackThickness = context.dp(3)
+            setIndicatorColor(PRIMARY)
+            layoutParams = LinearLayout.LayoutParams(context.dp(size), context.dp(size))
+        }
+
+    fun loadingRow(context: Context, text: String): LinearLayout = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        orientation = LinearLayout.HORIZONTAL
+        addView(progress(context, 24))
+        addView(TextView(context).apply {
+            this.text = text
+            textSize = 15f
+            setTextColor(MUTED)
+            typeface = textTypeface(context)
+            setPadding(context.dp(12), 0, 0, 0)
+        })
+    }
+
+    fun showTopSyncNotice(activity: Activity, text: String = "외부 저장소와 동기화 중입니다.") {
+        val content = activity.findViewById<FrameLayout>(android.R.id.content) ?: return
+        content.findViewWithTag<View>(SYNC_NOTICE_TAG)?.let { content.removeView(it) }
+        val banner = TextView(activity).apply {
+            tag = SYNC_NOTICE_TAG
+            this.text = text
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            typeface = textTypeface(activity)
+            gravity = Gravity.CENTER
+            setPadding(activity.dp(18), 0, activity.dp(18), 0)
+            background = rounded(0xEE0066CC.toInt(), activity.dp(999), Color.TRANSPARENT, 0)
+            elevation = activity.dp(12).toFloat()
+            alpha = 0f
+            translationY = -activity.dp(8).toFloat()
+        }
+        content.addView(
+            banner,
+            FrameLayout.LayoutParams(-2, activity.dp(42), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = activity.dp(28)
+            }
+        )
+        banner.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(160)
+            .withEndAction {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    banner.animate()
+                        .alpha(0f)
+                        .translationY(-activity.dp(8).toFloat())
+                        .setDuration(180)
+                        .withEndAction {
+                            (banner.parent as? ViewGroup)?.removeView(banner)
+                        }
+                        .start()
+                }, SYNC_NOTICE_VISIBLE_MS)
+            }
+            .start()
+    }
+
+    fun skeleton(context: Context, height: Int): View = View(context).apply {
+        layoutParams = LinearLayout.LayoutParams(-1, context.dp(height)).apply {
+            bottomMargin = context.dp(10)
+        }
+        background = rounded(0xFFE7E7EA.toInt(), context.dp(16), Color.TRANSPARENT, 0)
+        val pulse = ValueAnimator.ofFloat(0.45f, 1f).apply {
+            duration = 750
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = LinearInterpolator()
+            addUpdateListener { alpha = it.animatedValue as Float }
+        }
+        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = pulse.start()
+            override fun onViewDetachedFromWindow(view: View) = pulse.cancel()
+        })
+    }
+
     fun spacer(context: Context, height: Int): View = View(context).apply {
         layoutParams = LinearLayout.LayoutParams(1, context.dp(height))
     }
@@ -169,6 +257,9 @@ object Ui {
     fun textTypeface(context: Context): Typeface =
         ResourcesCompat.getFont(context, R.font.pretendard_regular)
             ?: Typeface.create("sans-serif", Typeface.NORMAL)
+
+    private const val SYNC_NOTICE_TAG = "sync_notice_banner"
+    private const val SYNC_NOTICE_VISIBLE_MS = 1_500L
 }
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
